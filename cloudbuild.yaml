@@ -1,0 +1,50 @@
+steps:
+  # 1. Run Unit Tests
+  - name: 'python:3.11'
+    id: 'test'
+    entrypoint: 'bash'
+    args:
+      - '-c'
+      - |
+        pip install -r backend/requirements.txt -r worker/requirements.txt pytest
+        pytest worker/tests/
+
+  # 2. Build Backend Image
+  - name: 'gcr.io/cloud-builders/docker'
+    id: 'build-backend'
+    args: ['build', '-t', 'us-central1-docker.pkg.dev/$PROJECT_ID/code-surgery/backend:$COMMIT_SHA', './backend']
+
+  # 3. Build Worker Image
+  - name: 'gcr.io/cloud-builders/docker'
+    id: 'build-worker'
+    args: ['build', '-t', 'us-central1-docker.pkg.dev/$PROJECT_ID/code-surgery/worker:$COMMIT_SHA', './worker']
+
+  # 4. Push Images
+  - name: 'gcr.io/cloud-builders/docker'
+    args: ['push', 'us-central1-docker.pkg.dev/$PROJECT_ID/code-surgery/backend:$COMMIT_SHA']
+  - name: 'gcr.io/cloud-builders/docker'
+    args: ['push', 'us-central1-docker.pkg.dev/$PROJECT_ID/code-surgery/worker:$COMMIT_SHA']
+
+  # 5. Deploy Backend to Cloud Run
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    args:
+      - 'run'
+      - 'deploy'
+      - 'code-surgery-api'
+      - '--image=us-central1-docker.pkg.dev/$PROJECT_ID/code-surgery/backend:$COMMIT_SHA'
+      - '--region=us-central1'
+      - '--platform=managed'
+
+  # 6. Deploy Worker to Cloud Run
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    args:
+      - 'run'
+      - 'deploy'
+      - 'code-surgery-worker'
+      - '--image=us-central1-docker.pkg.dev/$PROJECT_ID/code-surgery/worker:$COMMIT_SHA'
+      - '--region=us-central1'
+      - '--platform=managed'
+
+images:
+  - 'us-central1-docker.pkg.dev/$PROJECT_ID/code-surgery/backend:$COMMIT_SHA'
+  - 'us-central1-docker.pkg.dev/$PROJECT_ID/code-surgery/worker:$COMMIT_SHA'

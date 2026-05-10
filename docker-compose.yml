@@ -1,0 +1,54 @@
+version: "3.9"
+
+services:
+  # ── Gradio Demo UI ──────────────────────────────────────────────────────────
+  gradio:
+    build:
+      context: .
+      target: production
+    command: python app/gradio_app.py
+    ports:
+      - "7860:7860"
+    env_file:
+      - .env
+    environment:
+      - GRADIO_PORT=7860
+      - GRADIO_SHARE=false
+      - LOG_LEVEL=INFO
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:7860/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    restart: unless-stopped
+    volumes:
+      - ./logs:/app/logs
+
+  # ── FastAPI REST Backend ────────────────────────────────────────────────────
+  api:
+    build:
+      context: .
+      target: production
+    command: uvicorn app.fastapi_backend:app --host 0.0.0.0 --port 8000 --workers 2
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      - PORT=8000
+      - LOG_LEVEL=INFO
+      - WORKERS=2
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    restart: unless-stopped
+    volumes:
+      - ./logs:/app/logs
+
+networks:
+  default:
+    name: code-surgery-network
